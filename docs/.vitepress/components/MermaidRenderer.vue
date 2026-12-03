@@ -231,21 +231,64 @@ const baseConfig: MermaidConfig = {
   startOnLoad: false
 };
 
+// 渲染串行化 + 每次使用独立 id：
+// mermaid 渲染时会按 id 查找并清理同 id 的旧容器，挂载瞬间若被 MutationObserver
+// 触发第二次渲染，两次渲染抢同一个 id，先完成的那次会被后一次清空，
+// 最终得到一个只有 <style> 的空 svg（图表显示为空白）。
+let rendering = false;
+let rerenderQueued = false;
+let retried = false;
+let renderSeq = 0;
+
 const renderChart = async () => {
-  const { default: mermaid } = await import("mermaid");
-  const hasDarkClass = document.documentElement.classList.contains("dark");
-  const config: MermaidConfig = { ...baseConfig };
-  if (mermaidPageTheme) config.theme = mermaidPageTheme;
-  if (hasDarkClass) config.theme = "dark";
-  mermaid.initialize(config);
-  const { svg: svgCode } = await mermaid.render(props.id, decodeURIComponent(props.graph));
-  const salt = Math.random().toString(36).slice(2);
-  svg.value = `${svgCode} <span style="display: none">${salt}</span>`;
+  if (rendering) {
+    rerenderQueued = true;
+    return;
+  }
+  rendering = true;
+  try {
+    const { default: mermaid } = await import("mermaid");
+    const hasDarkClass = document.documentElement.classList.contains("dark");
+    const config: MermaidConfig = { ...baseConfig };
+    if (mermaidPageTheme) config.theme = mermaidPageTheme;
+    if (hasDarkClass) config.theme = "dark";
+    mermaid.initialize(config);
+    const renderId = `${props.id}-${++renderSeq}`;
+    const { svg: svgCode } = await mermaid.render(renderId, decodeURIComponent(props.graph));
+    // 正常图表一定带 viewBox；只有 <style> 的空壳说明渲染被并发打断
+    if (!svgCode || !svgCode.includes("viewBox")) {
+      throw new Error("mermaid render returned an empty svg");
+    }
+    const salt = Math.random().toString(36).slice(2);
+    svg.value = `${svgCode} <span style="display: none">${salt}</span>`;
+    retried = false;
+  } catch (error) {
+    // 首次失败自动重试一次（多为并发/时序问题）；仍失败则给出可见提示，避免留下空白容器
+    if (!retried) {
+      retried = true;
+      void renderChart();
+    } else {
+      svg.value =
+        '<p style="margin:0;padding:24px 20px;font-size:13px;color:var(--vp-c-text-3)">图表渲染失败，请刷新页面重试</p>';
+      console.error("[mermaid] 图表渲染失败", error);
+    }
+  } finally {
+    rendering = false;
+    if (rerenderQueued) {
+      rerenderQueued = false;
+      void renderChart();
+    }
+  }
 };
 
 onMounted(async () => {
-  observer = new MutationObserver(() => { void renderChart(); });
-  observer.observe(document.documentElement, { attributes: true });
+  // 只在主题切换（html 的 class 变化）时重渲染，避免任意属性变动都触发
+  observer = new MutationObserver((records) => {
+    if (records.some((record) => record.attributeName === "class")) {
+      void renderChart();
+    }
+  });
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   await renderChart();
   await nextTick(measureNatural);
 });

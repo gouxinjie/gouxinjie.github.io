@@ -35,6 +35,9 @@ const frontendAdvanceList = [
       },
       {
         text: "为什么从微信下载的图片变模糊了？"
+      },
+      {
+        text: "代码分割与分包策略"
       }
     ]
   },
@@ -56,6 +59,12 @@ const frontendAdvanceList = [
       },
       {
         text: "微前端方案对比与实践"
+      },
+      {
+        text: "Vite 与 Webpack 构建原理对比"
+      },
+      {
+        text: "Tree Shaking 与 sideEffects 配置"
       }
     ]
   },
@@ -83,6 +92,21 @@ const frontendAdvanceList = [
       },
       {
         text: "前端部署方案：服务器构建与产物下发"
+      },
+      {
+        text: "ESLint、Prettier 与 Stylelint 工程化落地"
+      },
+      {
+        text: "浏览器兼容方案：Browserslist、Babel 与 polyfill"
+      },
+      {
+        text: "前端单元测试：Vitest 入门与实践"
+      },
+      {
+        text: "Source Map 与线上错误监控"
+      },
+      {
+        text: "发布 npm 包与私有源"
       }
     ]
   },
