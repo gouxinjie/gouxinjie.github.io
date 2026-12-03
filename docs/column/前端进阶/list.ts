@@ -80,6 +80,9 @@ const frontendAdvanceList = [
       },
       {
         text: "大文件上传与断点续传"
+      },
+      {
+        text: "前端部署方案：服务器构建与产物下发"
       }
     ]
   },
